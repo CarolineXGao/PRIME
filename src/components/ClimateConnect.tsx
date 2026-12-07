@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Grid3x3,
   ImageIcon,
+  Languages,
   Layers,
   MessageSquare,
   RotateCcw,
@@ -16,8 +17,7 @@ import {
 import {
   climateConnectIntro,
   climateConnectThemes,
-  climateConnectCards,
-  climateConnectCover,
+  climateConnectEditions,
   climateConnectNotes,
   climateConnectSurvey,
   cardLabel,
@@ -25,14 +25,33 @@ import {
 } from '../data/climateConnectCards';
 import type {
   ClimateConnectCard,
+  ClimateConnectEdition,
+  ClimateConnectLanguage,
   ClimateConnectNote,
+  NoteBlock,
+  NoteRun,
 } from '../data/climateConnectCards';
 
 /**
- * Once the deck is open the letter has been read or skipped, so only the
- * acknowledgements follow the visitor to the foot of the page.
+ * The front matter for an edition. A translated edition thanks its translators
+ * at the end of the Acknowledgements, as its printed deck does — after the
+ * credits and the funding line, and before the survey button that closes it.
+ * The thanks come in the edition's own language first, then in English.
  */
-const DECK_OPEN_NOTES = climateConnectNotes.filter((note) => note.id !== 'letter');
+const notesFor = (edition: ClimateConnectEdition): ClimateConnectNote[] => {
+  const { credit, creditInEnglish, language } = edition;
+  if (!credit) return climateConnectNotes;
+
+  const thanks: NoteBlock[] = [{ kind: 'paragraph', runs: credit, lang: language }];
+  if (creditInEnglish) thanks.push({ kind: 'paragraph', runs: creditInEnglish });
+
+  return climateConnectNotes.map((note) => {
+    if (note.id !== 'acknowledgements') return note;
+    const action = note.blocks.findIndex((block) => block.kind === 'action');
+    const at = action === -1 ? note.blocks.length : action;
+    return { ...note, blocks: [...note.blocks.slice(0, at), ...thanks, ...note.blocks.slice(at)] };
+  });
+};
 
 /** A swipe must travel this far, and be more horizontal than vertical, to turn the page. */
 const SWIPE_THRESHOLD = 50;
@@ -62,10 +81,23 @@ const CARD_BOX =
   'lg:max-w-[min(34rem,calc((100svh-17rem)*312/510))]';
 
 /** The cards a theme selection shows, in the order the deck was printed in. */
-const cardsForThemes = (themes: Set<string>) =>
-  themes.size === 0
-    ? climateConnectCards
-    : climateConnectCards.filter((card) => themes.has(card.theme));
+const cardsForThemes = (cards: ClimateConnectCard[], themes: Set<string>) =>
+  themes.size === 0 ? cards : cards.filter((card) => themes.has(card.theme));
+
+/** A paragraph's runs, keeping the bold the printed pages set. */
+const Runs = ({ runs }: { runs: NoteRun[] }) => (
+  <>
+    {runs.map((run, runIndex) =>
+      typeof run === 'string' ? (
+        <React.Fragment key={runIndex}>{run}</React.Fragment>
+      ) : (
+        <strong key={runIndex} className="font-semibold text-gray-800">
+          {run.strong}
+        </strong>
+      )
+    )}
+  </>
+);
 
 /**
  * Fisher-Yates over the activities alone. Every order is equally likely, and
@@ -321,16 +353,8 @@ const FrontMatterNotes = ({
             // The printed pages set some runs bold; keep that emphasis rather
             // than flattening the whole note to one weight.
             return (
-              <p key={index}>
-                {block.runs.map((run, runIndex) =>
-                  typeof run === 'string' ? (
-                    <React.Fragment key={runIndex}>{run}</React.Fragment>
-                  ) : (
-                    <strong key={runIndex} className="font-semibold text-gray-800">
-                      {run.strong}
-                    </strong>
-                  )
-                )}
+              <p key={index} lang={block.lang}>
+                <Runs runs={block.runs} />
               </p>
             );
           })}
@@ -340,11 +364,22 @@ const FrontMatterNotes = ({
   );
 };
 
-const ClimateConnect = () => {
+const ClimateConnect = ({ language = 'en' }: { language?: ClimateConnectLanguage }) => {
+  const edition = climateConnectEditions[language];
+  const notes = notesFor(edition);
+  // Once the deck is open the letter has been read or skipped, so only the
+  // acknowledgements follow the visitor to the foot of the page.
+  const deckOpenNotes = notes.filter((note) => note.id !== 'letter');
   const navigate = useNavigate();
+  const location = useLocation();
   // React Router stamps 'default' on the first entry in the history stack, so a
   // key of anything else means the visitor navigated here from another page.
-  const cameFromInsideSite = useLocation().key !== 'default';
+  // Switching language replaces this entry rather than stacking a new one, and
+  // carries the answer across: that new entry has a key of its own, but Back
+  // should still mean wherever the visitor was before Climate Connect.
+  const carried = (location.state as { cameFromInsideSite?: boolean } | null)
+    ?.cameFromInsideSite;
+  const cameFromInsideSite = carried ?? location.key !== 'default';
 
   // The visitor lands on the plain cover card, as they would on a physical deck
   // sitting on a table; one tap on it opens the deck.
@@ -406,7 +441,7 @@ const ClimateConnect = () => {
     setMissingImages((current) => (current.has(src) ? current : new Set(current).add(src)));
   }, []);
 
-  const ordered = cardsForThemes(activeThemes);
+  const ordered = cardsForThemes(edition.cards, activeThemes);
 
   // Everything downstream — the arrows, a swipe, the counter, the flat lay —
   // reads this one list, so reordering it here is all that shuffling takes.
@@ -577,7 +612,7 @@ const ClimateConnect = () => {
    */
   const applyThemes = (next: Set<string>) => {
     setActiveThemes(next);
-    if (shuffledIds) setShuffledIds(shuffleIds(cardsForThemes(next)));
+    if (shuffledIds) setShuffledIds(shuffleIds(cardsForThemes(edition.cards, next)));
     setCardIndex(0);
     setFlipped(new Set());
   };
@@ -710,13 +745,29 @@ const ClimateConnect = () => {
         {/* Back Navigation — this page is reachable from more than one place,
             so follow the visitor's own history rather than a fixed parent.
             A visitor arriving on a shared link has none, so fall back to Resources. */}
-        <button
-          onClick={() => (cameFromInsideSite ? navigate(-1) : navigate('/resources'))}
-          className="flex items-center text-[#2D6AA3] hover:text-[#1e4d73] font-semibold mb-4 lg:mb-6 transition-colors"
-        >
-          <ArrowLeft className="w-5 h-5 mr-2" />
-          Back
-        </button>
+        <div className="flex items-center justify-between gap-4 mb-4 lg:mb-6">
+          <button
+            onClick={() => (cameFromInsideSite ? navigate(-1) : navigate('/resources'))}
+            className="flex items-center text-[#2D6AA3] hover:text-[#1e4d73] font-semibold transition-colors"
+          >
+            <ArrowLeft className="w-5 h-5 mr-2" />
+            Back
+          </button>
+
+          {/* The other edition. Labelled in the language it leads to, and
+              swapped in place of this page rather than stacked on top of it, so
+              Back still leaves Climate Connect instead of flipping languages. */}
+          <button
+            onClick={() =>
+              navigate(edition.switchTo.path, { replace: true, state: { cameFromInsideSite } })
+            }
+            lang={edition.switchTo.lang}
+            className={DECK_ACTION + DECK_ACTION_IDLE}
+          >
+            <Languages className="w-4 h-4" aria-hidden="true" />
+            {edition.switchTo.label}
+          </button>
+        </div>
 
         {/* Header */}
         <div className="text-center mb-3 lg:mb-8">
@@ -741,7 +792,7 @@ const ClimateConnect = () => {
         {/* Before the deck is opened both notes sit under the title. */}
         {!deckOpen && (
           <FrontMatterNotes
-            notes={climateConnectNotes}
+            notes={notes}
             className="mb-3 lg:mb-8"
             openNote={openNote}
             onToggle={setOpenNote}
@@ -760,10 +811,10 @@ const ClimateConnect = () => {
               <DeckStack remaining={2}>
                 <div className="w-full aspect-[312/510]">
                   <CardImage
-                    src={climateConnectCover}
+                    src={edition.cover}
                     alt={getAltText('CLIMATE-CONNECT-cover', 'The Climate Connect deck')}
                     label="CLIMATE-CONNECT-cover.webp"
-                    missing={missingImages.has(climateConnectCover)}
+                    missing={missingImages.has(edition.cover)}
                     onMissing={markMissing}
                   />
                 </div>
@@ -1137,7 +1188,7 @@ const ClimateConnect = () => {
             out of the way of the cards but still reachable. */}
         {deckOpen && (
           <FrontMatterNotes
-            notes={DECK_OPEN_NOTES}
+            notes={deckOpenNotes}
             className="mt-8 lg:mt-12"
             openNote={openNote}
             onToggle={setOpenNote}

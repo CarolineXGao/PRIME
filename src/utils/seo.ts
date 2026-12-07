@@ -40,6 +40,11 @@ export const seoData: Record<string, SEOData> = {
     description: "Conversation card decks for classrooms, youth groups and community settings, across five themes: EXPLORE, CARE, CONNECT, BELONG and ACT.",
     path: "/climate-connect"
   },
+  climateConnectTr: {
+    title: "Climate Connect Card Decks (Türkçe)",
+    description: "The Climate Connect card decks in Turkish, adapted with members of the Global Mental Health Action Network COP31 Short Term Action Group.",
+    path: "/climate-connect/tr"
+  },
   resources: {
     title: "Resources & Downloads",
     description: "Access guides, templates, training materials, measurement tools, and resources for researchers, clinicians, schools, and communities working in climate and mental health.",

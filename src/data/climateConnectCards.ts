@@ -33,6 +33,17 @@
  * Any missing file renders a grey placeholder showing which file it is
  * waiting for, so the page keeps working while artwork is still landing.
  *
+ * TRANSLATED EDITIONS live in a subfolder named for the language, with exactly
+ * the same file names — the Turkish deck is public/Images/ClimateConnect/tr/.
+ * It was converted from "[print-TR] Climate Connect_25Aug.zip" (Canva PNG export,
+ * 1222x2000) at the same 780x1275, WebP 82. That export numbers its files rather
+ * than naming them, so the mapping was confirmed by laying every Turkish card
+ * beside its English counterpart: "(Türkçe) (2)" is EXPLORE-front, (3)-(11) its
+ * backs, and so on in tens. ACT's front is the odd one out — it is "49.png", not
+ * in the numbered run. "card front" is the cover, "(Türkçe).png" is Build Your
+ * Own Activity, and the leaflets, packaging and "card back" (the survey QR) are
+ * print-only and not used.
+ *
  * ─────────────────────────────────────────────────────────────────────────────
  * ADDING OR REMOVING CARDS
  * ─────────────────────────────────────────────────────────────────────────────
@@ -90,6 +101,13 @@ export interface ClimateConnectCard {
 const IMAGE_DIR = '/Images/ClimateConnect';
 
 /**
+ * The languages the deck is published in. Every edition is the same 46 cards in
+ * the same order — only the artwork, and the titles a screen reader hears,
+ * change. The page around the deck stays in English.
+ */
+export type ClimateConnectLanguage = 'en' | 'tr';
+
+/**
  * The deck's feedback survey. Sam sent this through Orygen's mail gateway, so
  * the link she pasted was a per-recipient mimecastprotect.com wrapper — that
  * one expires and tracks the recipient. This is the address it resolves to.
@@ -98,13 +116,6 @@ export const climateConnectSurvey = 'https://forms.cloud.microsoft/r/Wd9stNyUUH'
 
 /** Page intro. Left empty until real copy arrives — nothing renders while it is blank. */
 export const climateConnectIntro = '';
-
-/**
- * The deck's cover — the plain Climate Connect card the visitor lands on, before
- * any theme is chosen. It stands in for the physical deck sitting face-up on a
- * table: one tap on it opens the deck. Exported from page 2 of the prototype PDF.
- */
-export const climateConnectCover = `${IMAGE_DIR}/CLIMATE-CONNECT-cover.webp`;
 
 export const climateConnectThemes: ClimateConnectTheme[] = [
   {
@@ -202,50 +213,184 @@ export const altText: Record<string, string> = {};
 export const getAltText = (imageId: string, fallback: string): string =>
   altText[imageId] || fallback;
 
-/** The one illustration shared by every card in a theme. */
-export const getThemeFront = (themeId: string): string =>
-  `${IMAGE_DIR}/${themeId}-front.webp`;
-
-const buildDeck = (theme: ClimateConnectTheme): ClimateConnectCard[] =>
-  theme.titles.map((title, index) => {
-    const number = index + 1;
-    const id = `${theme.id}-${String(number).padStart(2, '0')}`;
-    return {
-      id,
-      theme: theme.id,
-      number,
-      title,
-      front: getThemeFront(theme.id),
-      back: `${IMAGE_DIR}/${id}-back.webp`,
-    };
-  });
-
 /**
- * An invitation rather than an activity, so it belongs to no theme. An empty
- * `theme` is what keeps it out of every chip: a filtered deck matches cards by
- * theme id and this one can never match, so it surfaces only under All.
- *
- * It has no illustrated front of its own — it borrows the deck cover, so face
- * down it is indistinguishable from any other card, which is the point.
- *
- * It leads the deck rather than closing it, so an unfiltered deck opens on the
- * invitation to make your own, and it sits out a shuffle rather than being
- * dealt into a random position. Both are Harry's calls, still to be confirmed
- * with Sam: her note asked only that the card exist and be limited to All.
+ * The titles printed on the Turkish card backs, in the same order as the
+ * English `titles` above, keyed by theme. They are not shown on the page — the
+ * artwork carries them — but they are what a screen reader announces for each
+ * card. Read off the artwork by eye, like the English ones; the Turkish team
+ * are the people to check them with.
  */
-export const buildYourOwnCard: ClimateConnectCard = {
-  id: 'BUILD-YOUR-OWN',
-  theme: '',
-  number: 1,
-  title: 'Build Your Own Activity',
-  front: climateConnectCover,
-  back: `${IMAGE_DIR}/_extras/build-your-own-activity.webp`,
+const turkishTitles: Record<string, string[]> = {
+  EXPLORE: [
+    'Beni ben yapan nedir?',
+    'Ben Kimim, Nereye Gidiyorum',
+    'İklim Anım',
+    'Gelecekteki Kendime Bir Mektup',
+    'İklim Arketipleri',
+    'Rol Model Üzerine Düşünceler',
+    'Etkilendiğim Kaynakları Haritalandırmak',
+    'Güçlü Yönler Öne Çıkıyor',
+    'Değişimdeki Rolüm',
+  ],
+  CARE: [
+    'Bedeninizle Bağlantı Kurun',
+    'Benim Refah Ekosistemim',
+    'Yas Ritüeli Oluşturmak',
+    'Beni Destekleyen Bağlantılar',
+    'Yardım Arama',
+    'Farklı Açılardan Bakmak',
+    'İklim Duygularımı Keşfetmek',
+    'İyi Olma Reçetesi',
+    'Paylaşım Çemberi',
+  ],
+  CONNECT: [
+    'İletişim Kurma Yöntemleri',
+    'Yanıt Vermeden Önce',
+    'Söylemenin Daha İyi Bir Yolu',
+    'Konuşmayı Onarmak',
+    'Konuşmaya Başlamak',
+    'Aile Üyeleri Arasında Anlaşmazlık Çıktığında',
+    'Sesini Yükseltmek',
+    'Saygılı Tartışma',
+    'İklim Duygularını Desteklemek',
+  ],
+  BELONG: [
+    'Harika olanı fark edin',
+    'Doğayla İç İçe Bir Yaşam Alışkanlığı Edinin',
+    'Bölgenizdeki Yaban Hayatıyla Tanışın',
+    'Yerel Ekosisteminizi Keşfedin',
+    'Doğa Sanatı',
+    'Doğa Keşif Avı',
+    'Doğa Kaşifi Tanıtımı',
+    'Yeni Bir Dünya Günü Tasarlayın',
+    'Mini Doğa Belgeseli',
+  ],
+  ACT: [
+    'Küçük Bir Hareket',
+    'Sonraki Adımınızı Bulmak',
+    'Değişim Yaratıcılarından Öğrenmek',
+    'Sorundan Eyleme',
+    'İklim Posteri Tasarlayın',
+    'İklim Kararlarını Araştırmak',
+    'Toplumsal Eylem Planı Oluşturma',
+    'İklim Çözümleri Meydan Okuması',
+    'İklim Eylemi Sunumu',
+  ],
 };
 
-export const climateConnectCards: ClimateConnectCard[] = [
-  buildYourOwnCard,
-  ...climateConnectThemes.flatMap(buildDeck),
-];
+/**
+ * Every edition is built from the same theme list, so a card's id — and with it
+ * its position, its theme and everything the shuffle keys on — is identical in
+ * every language. Only the image folder and the titles differ.
+ */
+const buildCards = (
+  imageDir: string,
+  titleFor: (theme: ClimateConnectTheme, index: number) => string,
+  buildYourOwnTitle: string
+): { cover: string; cards: ClimateConnectCard[] } => {
+  /**
+   * The deck's cover — the plain Climate Connect card the visitor lands on,
+   * before any theme is chosen. It stands in for the physical deck sitting
+   * face-up on a table: one tap on it opens the deck.
+   */
+  const cover = `${imageDir}/CLIMATE-CONNECT-cover.webp`;
+
+  const deckFor = (theme: ClimateConnectTheme): ClimateConnectCard[] =>
+    theme.titles.map((_, index) => {
+      const number = index + 1;
+      const id = `${theme.id}-${String(number).padStart(2, '0')}`;
+      return {
+        id,
+        theme: theme.id,
+        number,
+        title: titleFor(theme, index),
+        // The one illustration shared by every card in a theme.
+        front: `${imageDir}/${theme.id}-front.webp`,
+        back: `${imageDir}/${id}-back.webp`,
+      };
+    });
+
+  /**
+   * An invitation rather than an activity, so it belongs to no theme. An empty
+   * `theme` is what keeps it out of every chip: a filtered deck matches cards by
+   * theme id and this one can never match, so it surfaces only under All.
+   *
+   * It has no illustrated front of its own — it borrows the deck cover, so face
+   * down it is indistinguishable from any other card, which is the point.
+   *
+   * It leads the deck rather than closing it, so an unfiltered deck opens on the
+   * invitation to make your own, and it sits out a shuffle rather than being
+   * dealt into a random position. Both are Harry's calls, still to be confirmed
+   * with Sam: her note asked only that the card exist and be limited to All.
+   */
+  const buildYourOwn: ClimateConnectCard = {
+    id: 'BUILD-YOUR-OWN',
+    theme: '',
+    number: 1,
+    title: buildYourOwnTitle,
+    front: cover,
+    back: `${imageDir}/_extras/build-your-own-activity.webp`,
+  };
+
+  return { cover, cards: [buildYourOwn, ...climateConnectThemes.flatMap(deckFor)] };
+};
+
+export interface ClimateConnectEdition {
+  language: ClimateConnectLanguage;
+  cover: string;
+  cards: ClimateConnectCard[];
+  /** The link to the other edition, written in the language it leads to. */
+  switchTo: { path: string; label: string; lang: ClimateConnectLanguage };
+  /**
+   * Thanks to the people who adapted this edition. It closes the
+   * Acknowledgements note, which is where the printed Turkish deck puts it: the
+   * last paragraph of its Teşekkürler page, after the production credits.
+   */
+  credit?: NoteRun[];
+  /**
+   * The same thanks in English, following the original. The rest of the page is
+   * in English, so without it an English reader meets a paragraph they cannot
+   * read naming people they cannot place.
+   */
+  creditInEnglish?: NoteRun[];
+}
+
+export const climateConnectEditions: Record<ClimateConnectLanguage, ClimateConnectEdition> = {
+  en: {
+    language: 'en',
+    ...buildCards(IMAGE_DIR, (theme, index) => theme.titles[index], 'Build Your Own Activity'),
+    switchTo: { path: '/climate-connect/tr', label: 'Play in Turkish', lang: 'en' },
+  },
+  tr: {
+    language: 'tr',
+    ...buildCards(
+      `${IMAGE_DIR}/tr`,
+      // Falls back to the English title rather than to nothing, should a card
+      // ever be added to a theme before its translation arrives.
+      (theme, index) => turkishTitles[theme.id]?.[index] ?? theme.titles[index],
+      'Kendi etkinliğinizi oluşturun'
+    ),
+    /**
+     * "İngilizce oyna" — "play in English", mirroring Sam's "Play in Turkish".
+     * Unlike every other Turkish string here, this one is not from the Turkish
+     * team: Harry asked for it to be supplied, so it wants their confirmation.
+     * Note the dotted capital İ, which is a different letter from I in Turkish.
+     */
+    switchTo: { path: '/climate-connect', label: 'İngilizce oyna', lang: 'tr' },
+    /** Sam's wording, copied from her email; the group's name is bold there too. */
+    credit: [
+      'Kartların Türkçe’ye kazandırılmasında emeği geçen ',
+      { strong: 'Global Mental Health Action Network COP31 Short Term Action Group' },
+      ' üyeleri Deniz Okan, Selin Tanyeri Kayahan, Seda Kaçel, Fatma Nur Dolu, Neşe Aydın ve Gonca Günakan’a teşekkürler.',
+    ],
+    /** Not from Sam: translated for the site from her Turkish, so worth her confirming. */
+    creditInEnglish: [
+      'With thanks to members of the ',
+      { strong: 'Global Mental Health Action Network COP31 Short Term Action Group' },
+      ' who adapted the cards into Turkish: Deniz Okan, Selin Tanyeri Kayahan, Seda Kaçel, Fatma Nur Dolu, Neşe Aydın and Gonca Günakan.',
+    ],
+  },
+};
 
 /* ───────────────────────────────────────────────────────────────────────────
  * FRONT MATTER
@@ -266,7 +411,8 @@ export const climateConnectCards: ClimateConnectCard[] = [
 export type NoteRun = string | { strong: string };
 
 export type NoteBlock =
-  | { kind: 'paragraph'; runs: NoteRun[] }
+  /** `lang` marks a paragraph in another language, so a screen reader switches voice. */
+  | { kind: 'paragraph'; runs: NoteRun[]; lang?: ClimateConnectLanguage }
   | { kind: 'list'; items: string[] }
   /** A call to action closing a note, rendered as a button-shaped link. */
   | { kind: 'action'; href: string; label: string }
@@ -391,7 +537,3 @@ export const climateConnectNotes: ClimateConnectNote[] = [
     ],
   },
 ];
-
-/** All cards belonging to a theme, in deck order. */
-export const getCardsByTheme = (themeId: string): ClimateConnectCard[] =>
-  climateConnectCards.filter((card) => card.theme === themeId);
