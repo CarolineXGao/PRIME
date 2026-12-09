@@ -335,62 +335,67 @@ const buildCards = (
   return { cover, cards: [buildYourOwn, ...climateConnectThemes.flatMap(deckFor)] };
 };
 
-export interface ClimateConnectEdition {
-  language: ClimateConnectLanguage;
-  cover: string;
-  cards: ClimateConnectCard[];
-  /** The link to the other edition, written in the language it leads to. */
-  switchTo: { path: string; label: string; lang: ClimateConnectLanguage };
-  /**
-   * Thanks to the people who adapted this edition. It closes the
-   * Acknowledgements note, which is where the printed Turkish deck puts it: the
-   * last paragraph of its Teşekkürler page, after the production credits.
-   */
-  credit?: NoteRun[];
-  /**
-   * The same thanks in English, following the original. The rest of the page is
-   * in English, so without it an English reader meets a paragraph they cannot
-   * read naming people they cannot place.
-   */
-  creditInEnglish?: NoteRun[];
+/**
+ * Everything the page itself says, in the edition's language: the buttons and
+ * filters, the instructions, and what a screen reader announces. Sentences with
+ * a number or a card's name in them are functions, because Turkish does not
+ * keep English word order ("5 temadan 2 tanesi", not "2 of 5").
+ */
+export interface ClimateConnectUi {
+  back: string;
+  all: string;
+  shuffle: string;
+  seeAll: string;
+  startOver: string;
+  backToDeck: string;
+  shareThoughts: string;
+  /** Filter chip labels, keyed by theme id. */
+  themeNames: Record<string, string>;
+
+  tapDeckToOpen: string;
+  tapToFlip: string;
+  /** The rest of the hint on a wide screen, which has arrow keys... */
+  nextWithArrows: string;
+  /** ...and on a phone, which does not. */
+  nextBySwipe: string;
+  /** Follows the card count in the flat lay's sticky bar. */
+  tapAnyCard: string;
+  /** The word after the count: "46 cards". */
+  cards: string;
+  counter: (position: number, total: number) => string;
+  showingThemes: (shown: number, total: number) => string;
+
+  /* Screen readers only */
+  openDeck: string;
+  /** Alt text for the cover, though the button's own label is what is announced. */
+  coverAlt: string;
+  previousCard: string;
+  nextCard: string;
+  filterGroup: string;
+  opensInNewTab: string;
+  /** How a card is named: its theme, then its title. */
+  cardLabel: (card: ClimateConnectCard) => string;
+  /** A card in the flat lay, which opens it in the deck. */
+  openCard: (label: string) => string;
+  /** The card in the deck, which flips on activation. */
+  flipCard: (label: string, showingActivity: boolean) => string;
+  frontAlt: (themeName: string) => string;
+  backAlt: (label: string) => string;
 }
 
-export const climateConnectEditions: Record<ClimateConnectLanguage, ClimateConnectEdition> = {
-  en: {
-    language: 'en',
-    ...buildCards(IMAGE_DIR, (theme, index) => theme.titles[index], 'Build Your Own Activity'),
-    switchTo: { path: '/climate-connect/tr', label: 'Play in Turkish', lang: 'en' },
-  },
-  tr: {
-    language: 'tr',
-    ...buildCards(
-      `${IMAGE_DIR}/tr`,
-      // Falls back to the English title rather than to nothing, should a card
-      // ever be added to a theme before its translation arrives.
-      (theme, index) => turkishTitles[theme.id]?.[index] ?? theme.titles[index],
-      'Kendi etkinliğinizi oluşturun'
-    ),
-    /**
-     * "İngilizce oyna" — "play in English", mirroring Sam's "Play in Turkish".
-     * Unlike every other Turkish string here, this one is not from the Turkish
-     * team: Harry asked for it to be supplied, so it wants their confirmation.
-     * Note the dotted capital İ, which is a different letter from I in Turkish.
-     */
-    switchTo: { path: '/climate-connect', label: 'İngilizce oyna', lang: 'tr' },
-    /** Sam's wording, copied from her email; the group's name is bold there too. */
-    credit: [
-      'Kartların Türkçe’ye kazandırılmasında emeği geçen ',
-      { strong: 'Global Mental Health Action Network COP31 Short Term Action Group' },
-      ' üyeleri Deniz Okan, Selin Tanyeri Kayahan, Seda Kaçel, Fatma Nur Dolu, Neşe Aydın ve Gonca Günakan’a teşekkürler.',
-    ],
-    /** Not from Sam: translated for the site from her Turkish, so worth her confirming. */
-    creditInEnglish: [
-      'With thanks to members of the ',
-      { strong: 'Global Mental Health Action Network COP31 Short Term Action Group' },
-      ' who adapted the cards into Turkish: Deniz Okan, Selin Tanyeri Kayahan, Seda Kaçel, Fatma Nur Dolu, Neşe Aydın and Gonca Günakan.',
-    ],
-  },
-};
+export interface ClimateConnectEdition {
+  language: ClimateConnectLanguage;
+  ui: ClimateConnectUi;
+  cover: string;
+  cards: ClimateConnectCard[];
+  /** The letter and the acknowledgements. */
+  notes: ClimateConnectNote[];
+  /**
+   * The link to the other edition. Labelled in the language of the page it sits
+   * on, like everything else there, and marked with that language.
+   */
+  switchTo: { path: string; label: string; lang: ClimateConnectLanguage };
+}
 
 /* ───────────────────────────────────────────────────────────────────────────
  * FRONT MATTER
@@ -411,8 +416,7 @@ export const climateConnectEditions: Record<ClimateConnectLanguage, ClimateConne
 export type NoteRun = string | { strong: string };
 
 export type NoteBlock =
-  /** `lang` marks a paragraph in another language, so a screen reader switches voice. */
-  | { kind: 'paragraph'; runs: NoteRun[]; lang?: ClimateConnectLanguage }
+  | { kind: 'paragraph'; runs: NoteRun[] }
   | { kind: 'list'; items: string[] }
   /** A call to action closing a note, rendered as a button-shaped link. */
   | { kind: 'action'; href: string; label: string }
@@ -537,3 +541,235 @@ export const climateConnectNotes: ClimateConnectNote[] = [
     ],
   },
 ];
+
+/**
+ * The Turkish letter and acknowledgements: Sam's translations of the English
+ * above, from her email, with the bold runs placed where the English has them.
+ * The last paragraph thanks the team who adapted the deck, as the closing
+ * paragraph of the printed Turkish deck's Teşekkürler page does.
+ */
+const turkishNotes: ClimateConnectNote[] = [
+  {
+    id: 'letter',
+    title: 'Tasarımcı ortaklarından mektup',
+    blocks: [
+      {
+        kind: 'paragraph',
+        runs: [
+          {
+            strong:
+              'İklim değişikliği konusunda endişeliyseniz, bir başkasına destek oluyorsanız veya sadece merak ediyorsanız, hoş geldiniz.',
+          },
+        ],
+      },
+      {
+        kind: 'paragraph',
+        runs: [
+          'İklim değişikliği, sıkıntı ve hayal kırıklığından merak ve umuda kadar pek çok farklı düşünce ve duyguyu beraberinde getirebilir. Bu nedenle farklı kimliklere, geçmişlere ve deneyimlere sahip gençler, aşağıdaki alanları keşfetmenize olanak tanıyan Climate Connect’i oluşturmak için bir araya geldi:',
+        ],
+      },
+      {
+        kind: 'list',
+        items: [
+          'Keşfedin: Değerlerinizi, güçlü yönlerinizi ve sizin için en önemli olan şeyleri keşfedin.',
+          'Bakım verin: Duygusal farkındalığınızı, başa çıkma becerilerinizi ve iyilik halinizi geliştirin.',
+          'Bağlantı kurun: İletişim, empati ve başkalarına destek olma becerilerinizi güçlendirin.',
+          'Aidiyet hissedin: Doğa ve çevrenizdeki dünya ile bağınızı derinleştirin.',
+          'Harekete geçin: Değerlerinizi ve fikirlerinizi anlamlı eylemlere dönüştürün.',
+        ],
+      },
+      {
+        kind: 'paragraph',
+        runs: [
+          'Bu kartları kullanmanın tek bir doğru yolu yok. Size faydalı gelenleri seçin, size uygun olmayanları atlayın, kartları tek başınıza veya başkalarıyla birlikte kullanın ve dilediğiniz zaman onlara geri dönün.',
+        ],
+      },
+      {
+        kind: 'paragraph',
+        runs: [
+          'Umarız bu kartlar, kendinizle, başkalarıyla ve çevrenizdeki dünyayla bağ kurmanıza ve iklim değişikliğine anlamlı yanıtlar vermenin yollarını bulmanıza yardımcı olur — ',
+          { strong: 'her seferinde bir kartla.' },
+        ],
+      },
+      {
+        kind: 'credits',
+        tone: 'body',
+        lines: [
+          { text: 'İçtenlikle,' },
+          { text: 'PRIME ve Ortak Tasarım Ekibi', strong: true },
+          {
+            text: 'Gençlerin Ruh Sağlığı ve Çevre Alanında Araştırma ve Müdahale Platformu',
+            italic: true,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'acknowledgements',
+    title: 'Teşekkürler',
+    blocks: [
+      {
+        kind: 'paragraph',
+        runs: [
+          {
+            strong:
+              'PRIME (Gençlerin Ruh Sağlığı Alanında Araştırma ve Müdahale Platformu), değişen iklim koşullarında gençlerin ruh sağlığını ve iyilik halini destekleyen bir girişimdir.',
+          },
+          ' Proje, Avustralya’daki Melbourne Üniversitesi ve Orygen’den Doçent Caroline Gao ve Doçent Rebecca Patrick tarafından yürütülmektedir.',
+        ],
+      },
+      {
+        kind: 'paragraph',
+        runs: [
+          'Climate Connect, Samantha Julia L. Eala’nın liderliğini yürüttüğü PRIME İklim ve İyilik Hali Merkezi’nin bir parçasıdır. Dr. Hasini Gunasiri, Dr. Jana Menssink, Sunny Nguyen ve tüm PRIME ekibine destekleri için teşekkür ederiz.',
+        ],
+      },
+      {
+        kind: 'paragraph',
+        runs: [
+          'Bu kart destesi, fikirleri, deneyimleri ve yaratıcılıklarıyla Climate Connect’i şekillendiren gençlerle birlikte tasarlanmıştır: Elly Lau, Nimisha Kulkarni, Skylar Klease, Chris Hatano, Ashana Mcgregor, Neerja Singh, Ezra Burnett, Janeeta Molla, Chloe Boric, Mannuo Zhu ve Fiona Jiang.',
+        ],
+      },
+      {
+        kind: 'credits',
+        lines: [
+          { text: 'Tasarım, düzenleme ve editörlük: Samantha Julia L. Eala' },
+          { text: 'Web tasarımı ve geliştirme: Harry He' },
+          { text: 'Çizimler: Paola Santos' },
+        ],
+      },
+      {
+        kind: 'paragraph',
+        runs: [
+          'PRIME, Avustralya Hükümeti tarafından Ulusal Sağlık ve Tıbbi Araştırma Konseyi (NHMRC, Hibe No. 2039730) aracılığıyla finanse edilmektedir.',
+        ],
+      },
+      {
+        kind: 'paragraph',
+        runs: [
+          'Kartların Türkçe’ye kazandırılmasında emeği geçen ',
+          { strong: 'Global Mental Health Action Network COP31 Short Term Action Group' },
+          ' üyeleri Deniz Okan, Selin Tanyeri Kayahan, Seda Kaçel, Fatma Nur Dolu, Neşe Aydın ve Gonca Günakan’a teşekkürler.',
+        ],
+      },
+      {
+        kind: 'action',
+        href: climateConnectSurvey,
+        label: 'Düşüncelerinizi paylaşın',
+      },
+    ],
+  },
+];
+
+const turkishThemeNames: Record<string, string> = {
+  EXPLORE: 'Keşfedin',
+  CARE: 'Bakım verin',
+  CONNECT: 'Bağlantı kurun',
+  BELONG: 'Aidiyet hissedin',
+  ACT: 'Harekete geçin',
+};
+
+/**
+ * Declared after the notes it carries, which a module evaluates in order.
+ */
+export const climateConnectEditions: Record<ClimateConnectLanguage, ClimateConnectEdition> = {
+  en: {
+    language: 'en',
+    ui: {
+      back: 'Back',
+      all: 'All',
+      shuffle: 'Shuffle',
+      seeAll: 'See all',
+      startOver: 'Start over',
+      backToDeck: 'Back to the deck',
+      shareThoughts: 'Share your thoughts',
+      themeNames: Object.fromEntries(climateConnectThemes.map((theme) => [theme.id, theme.name])),
+      tapDeckToOpen: 'Tap the deck to open',
+      tapToFlip: 'Tap to flip',
+      nextWithArrows: 'Swipe or use the arrows for next',
+      nextBySwipe: 'Swipe for next',
+      tapAnyCard: 'tap any card to open it',
+      cards: 'cards',
+      counter: (position, total) => `${position} of ${total}`,
+      showingThemes: (shown, total) => `Showing ${shown} of ${total} themes`,
+      openDeck: 'Open the Climate Connect deck',
+      coverAlt: 'The Climate Connect deck',
+      previousCard: 'Previous card',
+      nextCard: 'Next card',
+      filterGroup: 'Filter cards by theme. Themes combine, and All clears the filter.',
+      opensInNewTab: '(opens in a new tab)',
+      cardLabel,
+      openCard: (label) => `Open ${label}`,
+      flipCard: (label, showingActivity) =>
+        `${label} — showing the ${showingActivity ? 'activity' : 'illustration'}. Activate to flip.`,
+      frontAlt: (themeName) => `${themeName} deck illustration`,
+      backAlt: (label) => `${label} — the activity on the back of the card`,
+    },
+    ...buildCards(IMAGE_DIR, (theme, index) => theme.titles[index], 'Build Your Own Activity'),
+    notes: climateConnectNotes,
+    switchTo: { path: '/climate-connect/tr', label: 'Play in Turkish', lang: 'en' },
+  },
+  tr: {
+    language: 'tr',
+    /**
+     * Sam's translations, from her emails. Where a sentence takes a card's name
+     * or a number, how her phrase is joined to it is ours, following the
+     * English — worth the Turkish team's eye in their review. So is coverAlt,
+     * which she did not send: "Climate Connect kart destesi" is her "Climate
+     * Connect kart destesini aç" without the "open".
+     *
+     * The theme names are in her casing rather than capitals like the English
+     * chips: upper-casing Turkish is not a plain toUpperCase (i becomes İ).
+     */
+    ui: {
+      back: 'Geri',
+      all: 'Tümü',
+      shuffle: 'Karıştır',
+      seeAll: 'Tüm kartları gör',
+      startOver: 'Baştan başla',
+      backToDeck: 'Kart destesine dön',
+      shareThoughts: 'Düşüncelerinizi paylaşın',
+      themeNames: turkishThemeNames,
+      tapDeckToOpen: 'Açmak için kart destesine dokunun',
+      tapToFlip: 'Çevirmek için dokunun',
+      nextWithArrows: 'Sonraki karta geçmek için kaydırın veya okları kullanın',
+      nextBySwipe: 'Sonraki kart için kaydırın',
+      tapAnyCard: 'Açmak için herhangi bir karta dokunun',
+      cards: 'kart',
+      counter: (position, total) => `${position} / ${total}`,
+      showingThemes: (shown, total) => `${total} temadan ${shown} tanesi gösteriliyor`,
+      openDeck: 'Climate Connect kart destesini aç',
+      coverAlt: 'Climate Connect kart destesi',
+      previousCard: 'Önceki kart',
+      nextCard: 'Sonraki kart',
+      filterGroup:
+        'Kartları temalarına göre filtreleyin. Birden fazla tema seçebilirsiniz. Tümü seçeneği filtreleri temizler.',
+      opensInNewTab: '(yeni sekmede açılır)',
+      cardLabel: (card) =>
+        card.theme ? `${turkishThemeNames[card.theme] ?? card.theme}: ${card.title}` : card.title,
+      openCard: (label) => `${label} — Aç`,
+      flipCard: (label, showingActivity) =>
+        `${label} — ${
+          showingActivity ? 'Kartın etkinliği gösteriliyor' : 'Kartın görseli gösteriliyor'
+        }. Kartı çevirmek için etkinleştirin.`,
+      frontAlt: (themeName) => `${themeName} — Kart destesinin görseli`,
+      backAlt: (label) => `${label} — Kartın arka yüzündeki etkinlik`,
+    },
+    ...buildCards(
+      `${IMAGE_DIR}/tr`,
+      // Falls back to the English title rather than to nothing, should a card
+      // ever be added to a theme before its translation arrives.
+      (theme, index) => turkishTitles[theme.id]?.[index] ?? theme.titles[index],
+      'Kendi etkinliğinizi oluşturun'
+    ),
+    notes: turkishNotes,
+    /**
+     * "İngilizce oyna" — "play in English", mirroring Sam's "Play in Turkish".
+     * Unlike every other Turkish string here, this one is not from the Turkish
+     * team: Harry asked for it to be supplied, so it wants their confirmation.
+     * Note the dotted capital İ, which is a different letter from I in Turkish.
+     */
+    switchTo: { path: '/climate-connect', label: 'İngilizce oyna', lang: 'tr' },
+  },
+};

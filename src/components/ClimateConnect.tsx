@@ -18,40 +18,15 @@ import {
   climateConnectIntro,
   climateConnectThemes,
   climateConnectEditions,
-  climateConnectNotes,
   climateConnectSurvey,
-  cardLabel,
   getAltText,
 } from '../data/climateConnectCards';
 import type {
   ClimateConnectCard,
-  ClimateConnectEdition,
   ClimateConnectLanguage,
   ClimateConnectNote,
-  NoteBlock,
   NoteRun,
 } from '../data/climateConnectCards';
-
-/**
- * The front matter for an edition. A translated edition thanks its translators
- * at the end of the Acknowledgements, as its printed deck does — after the
- * credits and the funding line, and before the survey button that closes it.
- * The thanks come in the edition's own language first, then in English.
- */
-const notesFor = (edition: ClimateConnectEdition): ClimateConnectNote[] => {
-  const { credit, creditInEnglish, language } = edition;
-  if (!credit) return climateConnectNotes;
-
-  const thanks: NoteBlock[] = [{ kind: 'paragraph', runs: credit, lang: language }];
-  if (creditInEnglish) thanks.push({ kind: 'paragraph', runs: creditInEnglish });
-
-  return climateConnectNotes.map((note) => {
-    if (note.id !== 'acknowledgements') return note;
-    const action = note.blocks.findIndex((block) => block.kind === 'action');
-    const at = action === -1 ? note.blocks.length : action;
-    return { ...note, blocks: [...note.blocks.slice(0, at), ...thanks, ...note.blocks.slice(at)] };
-  });
-};
 
 /** A swipe must travel this far, and be more horizontal than vertical, to turn the page. */
 const SWIPE_THRESHOLD = 50;
@@ -263,11 +238,13 @@ const FrontMatterNotes = ({
   className,
   openNote,
   onToggle,
+  opensInNewTab,
 }: {
   notes: ClimateConnectNote[];
   className: string;
   openNote: string | null;
   onToggle: (noteId: string | null) => void;
+  opensInNewTab: string;
 }) => {
   return (
     <div className={`max-w-2xl mx-auto ${className}`}>
@@ -314,7 +291,7 @@ const FrontMatterNotes = ({
                 >
                   <MessageSquare className="w-4 h-4" aria-hidden="true" />
                   {block.label}
-                  <span className="sr-only"> (opens in a new tab)</span>
+                  <span className="sr-only"> {opensInNewTab}</span>
                 </a>
               );
             }
@@ -353,7 +330,7 @@ const FrontMatterNotes = ({
             // The printed pages set some runs bold; keep that emphasis rather
             // than flattening the whole note to one weight.
             return (
-              <p key={index} lang={block.lang}>
+              <p key={index}>
                 <Runs runs={block.runs} />
               </p>
             );
@@ -366,7 +343,7 @@ const FrontMatterNotes = ({
 
 const ClimateConnect = ({ language = 'en' }: { language?: ClimateConnectLanguage }) => {
   const edition = climateConnectEditions[language];
-  const notes = notesFor(edition);
+  const { ui, notes } = edition;
   // Once the deck is open the letter has been read or skipped, so only the
   // acknowledgements follow the visitor to the foot of the page.
   const deckOpenNotes = notes.filter((note) => note.id !== 'letter');
@@ -740,7 +717,9 @@ const ClimateConnect = ({ language = 'en' }: { language?: ClimateConnectLanguage
   const pullProgress = Math.min(drag / offDeck, 1);
 
   return (
-    <section className="py-6 lg:py-12 bg-white">
+    // Everything in here is the edition's, so it all speaks the edition's
+    // language; the site header and footer around it stay English.
+    <section lang={language} className="py-6 lg:py-12 bg-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Back Navigation — this page is reachable from more than one place,
             so follow the visitor's own history rather than a fixed parent.
@@ -751,7 +730,7 @@ const ClimateConnect = ({ language = 'en' }: { language?: ClimateConnectLanguage
             className="flex items-center text-[#2D6AA3] hover:text-[#1e4d73] font-semibold transition-colors"
           >
             <ArrowLeft className="w-5 h-5 mr-2" />
-            Back
+            {ui.back}
           </button>
 
           {/* The other edition. Labelled in the language it leads to, and
@@ -796,6 +775,7 @@ const ClimateConnect = ({ language = 'en' }: { language?: ClimateConnectLanguage
             className="mb-3 lg:mb-8"
             openNote={openNote}
             onToggle={setOpenNote}
+            opensInNewTab={ui.opensInNewTab}
           />
         )}
 
@@ -805,14 +785,14 @@ const ClimateConnect = ({ language = 'en' }: { language?: ClimateConnectLanguage
           <div className={`mx-auto ${CARD_BOX}`}>
             <button
               onClick={openDeck}
-              aria-label="Open the Climate Connect deck"
+              aria-label={ui.openDeck}
               className="group w-full rounded-xl transition-transform duration-200 hover:-translate-y-1 focus:outline-none"
             >
               <DeckStack remaining={2}>
                 <div className="w-full aspect-[312/510]">
                   <CardImage
                     src={edition.cover}
-                    alt={getAltText('CLIMATE-CONNECT-cover', 'The Climate Connect deck')}
+                    alt={getAltText('CLIMATE-CONNECT-cover', ui.coverAlt)}
                     label="CLIMATE-CONNECT-cover.webp"
                     missing={missingImages.has(edition.cover)}
                     onMissing={markMissing}
@@ -823,7 +803,7 @@ const ClimateConnect = ({ language = 'en' }: { language?: ClimateConnectLanguage
 
             <p className="text-center text-sm text-gray-500 mt-4 lg:mt-6 flex items-center justify-center gap-2">
               <Layers className="w-4 h-4" aria-hidden="true" />
-              Tap the deck to open
+              {ui.tapDeckToOpen}
             </p>
 
             {/* The survey also closes the acknowledgements, but a visitor who
@@ -836,8 +816,8 @@ const ClimateConnect = ({ language = 'en' }: { language?: ClimateConnectLanguage
                 className={DECK_ACTION + DECK_ACTION_IDLE}
               >
                 <MessageSquare className="w-4 h-4" aria-hidden="true" />
-                Share your thoughts
-                <span className="sr-only"> (opens in a new tab)</span>
+                {ui.shareThoughts}
+                <span className="sr-only"> {ui.opensInNewTab}</span>
               </a>
             </div>
           </div>
@@ -848,7 +828,7 @@ const ClimateConnect = ({ language = 'en' }: { language?: ClimateConnectLanguage
               <div
                 className="flex flex-wrap justify-center gap-2 sm:gap-3"
                 role="group"
-                aria-label="Filter cards by theme. Themes combine, and All clears the filter."
+                aria-label={ui.filterGroup}
               >
                 {/* All is the resting state, so it reads as one of the options
                     rather than an escape hatch buried in the sentence below. */}
@@ -861,7 +841,7 @@ const ClimateConnect = ({ language = 'en' }: { language?: ClimateConnectLanguage
                       : 'bg-gray-50 border-gray-200 text-gray-700 hover:border-[#F4B43D]'
                   }`}
                 >
-                  All
+                  {ui.all}
                 </button>
 
                 {climateConnectThemes.map((theme) => {
@@ -878,7 +858,7 @@ const ClimateConnect = ({ language = 'en' }: { language?: ClimateConnectLanguage
                           : 'bg-gray-50 border-gray-200 text-gray-700 hover:border-[#F4B43D]'
                       }`}
                     >
-                      {theme.name}
+                      {ui.themeNames[theme.id] ?? theme.name}
                     </button>
                   );
                 })}
@@ -888,7 +868,7 @@ const ClimateConnect = ({ language = 'en' }: { language?: ClimateConnectLanguage
                   line stays out of the way — which is also the room item 10 needs. */}
               {activeThemes.size > 0 && (
                 <p className="text-center text-sm text-gray-500 mt-3">
-                  Showing {activeThemes.size} of {climateConnectThemes.length} themes
+                  {ui.showingThemes(activeThemes.size, climateConnectThemes.length)}
                 </p>
               )}
 
@@ -916,8 +896,8 @@ const ClimateConnect = ({ language = 'en' }: { language?: ClimateConnectLanguage
                     <p className="flex items-center gap-2 min-w-0 text-sm text-gray-500">
                       <Layers className="w-4 h-4 shrink-0" aria-hidden="true" />
                       <span className="truncate">
-                        <span className="tabular-nums">{deck.length}</span> cards
-                        <span className="hidden sm:inline"> · tap any card to open it</span>
+                        <span className="tabular-nums">{deck.length}</span> {ui.cards}
+                        <span className="hidden sm:inline"> · {ui.tapAnyCard}</span>
                       </span>
                     </p>
 
@@ -926,7 +906,7 @@ const ClimateConnect = ({ language = 'en' }: { language?: ClimateConnectLanguage
                       className="shrink-0 flex items-center gap-2 px-4 py-2 rounded-lg border-2 border-gray-200 text-sm font-semibold text-gray-700 transition-all duration-200 hover:border-[#F4B43D] hover:text-[#F4B43D]"
                     >
                       <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-                      Back to the deck
+                      {ui.backToDeck}
                     </button>
                   </div>
                 </div>
@@ -940,7 +920,7 @@ const ClimateConnect = ({ language = 'en' }: { language?: ClimateConnectLanguage
                     <li key={flat.id}>
                       <button
                         onClick={() => openFromFlatLay(index)}
-                        aria-label={`Open ${cardLabel(flat)}`}
+                        aria-label={ui.openCard(ui.cardLabel(flat))}
                         className="group w-full text-left focus:outline-none"
                       >
                         <div className="w-full aspect-[312/510] rounded-xl shadow-md transition-transform duration-200 group-hover:-translate-y-1 motion-reduce:transition-none group-focus-visible:ring-2 group-focus-visible:ring-[#F4B43D] group-focus-visible:ring-offset-2">
@@ -970,9 +950,9 @@ const ClimateConnect = ({ language = 'en' }: { language?: ClimateConnectLanguage
                   className="inline-block align-[-0.2em] w-3.5 h-3.5 mr-1.5"
                   aria-hidden="true"
                 />
-                Tap to flip
-                <span className="hidden sm:inline"> · Swipe or use the arrows for next</span>
-                <span className="sm:hidden"> · Swipe for next</span>
+                {ui.tapToFlip}
+                <span className="hidden sm:inline"> · {ui.nextWithArrows}</span>
+                <span className="sm:hidden"> · {ui.nextBySwipe}</span>
               </p>
 
               {/* Card — one at a time, tap to flip, swipe to move through the deck */}
@@ -1063,9 +1043,7 @@ const ClimateConnect = ({ language = 'en' }: { language?: ClimateConnectLanguage
                     key={card.id}
                     onClick={() => onCardClick(card.id)}
                     aria-pressed={flipped.has(card.id)}
-                    aria-label={`${cardLabel(card)} — showing the ${
-                      flipped.has(card.id) ? 'activity' : 'illustration'
-                    }. Activate to flip.`}
+                    aria-label={ui.flipCard(ui.cardLabel(card), flipped.has(card.id))}
                     className="group w-full [perspective:1200px] focus:outline-none rounded-xl"
                   >
                     {/* The cards still to come sit under this one, so a single card
@@ -1091,7 +1069,12 @@ const ClimateConnect = ({ language = 'en' }: { language?: ClimateConnectLanguage
                         <div className="absolute inset-0 [backface-visibility:hidden]">
                           <CardImage
                             src={card.front}
-                            alt={getAltText(`${card.theme}-front`, `${card.theme} deck illustration`)}
+                            alt={
+                              // Build Your Own has no theme: its front is the cover.
+                              card.theme
+                                ? getAltText(`${card.theme}-front`, ui.frontAlt(ui.themeNames[card.theme] ?? card.theme))
+                                : getAltText('CLIMATE-CONNECT-cover', ui.coverAlt)
+                            }
                             label={`${card.theme}-front.webp`}
                             missing={missingImages.has(card.front)}
                             onMissing={markMissing}
@@ -1102,10 +1085,7 @@ const ClimateConnect = ({ language = 'en' }: { language?: ClimateConnectLanguage
                         <div className="absolute inset-0 [backface-visibility:hidden] [transform:rotateY(180deg)]">
                           <CardImage
                             src={card.back}
-                            alt={getAltText(
-                              `${card.id}-back`,
-                              `${cardLabel(card)} — the activity on the back of the card`
-                            )}
+                            alt={getAltText(`${card.id}-back`, ui.backAlt(ui.cardLabel(card)))}
                             label={`${card.id}-back.webp`}
                             missing={missingImages.has(card.back)}
                             onMissing={markMissing}
@@ -1123,20 +1103,20 @@ const ClimateConnect = ({ language = 'en' }: { language?: ClimateConnectLanguage
                 <button
                   onClick={goPrev}
                   disabled={atStart}
-                  aria-label="Previous card"
+                  aria-label={ui.previousCard}
                   className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg border-2 border-gray-200 flex items-center justify-center text-gray-700 transition-all duration-200 hover:border-[#F4B43D] hover:text-[#F4B43D] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:text-gray-700"
                 >
                   <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" />
                 </button>
 
                 <p className="text-gray-600 font-medium tabular-nums" aria-live="polite">
-                  {position} of {deck.length}
+                  {ui.counter(position, deck.length)}
                 </p>
 
                 <button
                   onClick={goNext}
                   disabled={atEnd}
-                  aria-label="Next card"
+                  aria-label={ui.nextCard}
                   className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg border-2 border-gray-200 flex items-center justify-center text-gray-700 transition-all duration-200 hover:border-[#F4B43D] hover:text-[#F4B43D] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:text-gray-700"
                 >
                   <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -1159,7 +1139,7 @@ const ClimateConnect = ({ language = 'en' }: { language?: ClimateConnectLanguage
                   }
                 >
                   <Shuffle className="w-4 h-4" aria-hidden="true" />
-                  Shuffle
+                  {ui.shuffle}
                 </button>
 
                 <button
@@ -1167,7 +1147,7 @@ const ClimateConnect = ({ language = 'en' }: { language?: ClimateConnectLanguage
                   className={DECK_ACTION + DECK_ACTION_IDLE}
                 >
                   <Grid3x3 className="w-4 h-4" aria-hidden="true" />
-                  See all
+                  {ui.seeAll}
                 </button>
 
                 <button
@@ -1175,7 +1155,7 @@ const ClimateConnect = ({ language = 'en' }: { language?: ClimateConnectLanguage
                   className={DECK_ACTION + DECK_ACTION_IDLE}
                 >
                   <RotateCcw className="w-4 h-4" aria-hidden="true" />
-                  Start over
+                  {ui.startOver}
                 </button>
               </div>
               </>
@@ -1192,6 +1172,7 @@ const ClimateConnect = ({ language = 'en' }: { language?: ClimateConnectLanguage
             className="mt-8 lg:mt-12"
             openNote={openNote}
             onToggle={setOpenNote}
+            opensInNewTab={ui.opensInNewTab}
           />
         )}
       </div>

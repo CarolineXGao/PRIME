@@ -26,11 +26,12 @@ function App() {
           <Route path="/partners" element={<Partners />} />
           <Route path="/programs" element={<Programs />} />
           <Route path="/interventions" element={<Interventions />} />
-          {/* Keyed by language so switching editions starts a fresh deck: the two
-              routes render the same component, which React would otherwise
-              reuse — carrying the open deck and card position across. */}
-          <Route path="/climate-connect" element={<ClimateConnect key="en" />} />
-          <Route path="/climate-connect/tr" element={<ClimateConnect key="tr" language="tr" />} />
+          {/* Deliberately not keyed: both routes render the same component, so
+              React keeps it mounted when the visitor switches language, and they
+              stay on the card, filters and view they were browsing. That works
+              because the editions share card, theme and note ids. */}
+          <Route path="/climate-connect" element={<ClimateConnect />} />
+          <Route path="/climate-connect/tr" element={<ClimateConnect language="tr" />} />
           <Route path="/resources" element={<Resources />} />
           <Route path="/resources/:section" element={<ResourceSection />} />
           <Route path="/publications" element={<Publications />} />
